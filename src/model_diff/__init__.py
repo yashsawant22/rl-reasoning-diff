@@ -1,14 +1,16 @@
-"""model-diff: mechanistic diff of RL post-training on open reasoning-model checkpoints.
+"""model_diff — a small, reusable toolkit for mechanistically diffing two checkpoints.
 
-Thesis: GRPO up-weights pre-existing "when-to-reason" features and is approximately
-low-rank in feature space (edits *when* the model reasons, not *how*).
+Built for the *rl-reasoning-diff* study (what an RL step changes inside a reasoning model),
+but the pieces are checkpoint-agnostic.
 
 Modules
 -------
-amplification    : Goodfire-style Model Diff Amplification (warm-up).
-activation_diff  : per-layer base->RL activation delta; effective rank + sparsity.
-sae_feature_diff : which SAE features change between base and RL checkpoints.
-causal_steer     : steer/ablate top-changed features to add/remove the behavior.
+device          : pick device / dtype (mps · cuda · cpu), fp32 for clean deltas.
+corpora         : reasoning (GSM8K) vs plain (WikiText) prompt sets + regime labels.
+activation_diff : per-layer residual collection; effective rank + sparsity of a delta.
+crosscoder      : load a trained crosscoder, per-model decoder-norm split, verify gate.
+causal_steer    : forward-hook primitives to add/ablate a direction in the residual stream.
+amplification   : Goodfire-style model-diff amplification (a small standalone utility).
 """
 
-__version__ = "0.0.1"
+__version__ = "0.1.0"

@@ -25,8 +25,11 @@ import argparse
 import torch
 from transformers import AutoModelForCausalLM, AutoTokenizer
 
+from model_diff.device import get_device, pick_dtype
 
-def load(model_id: str, device: str, dtype=torch.bfloat16):
+
+def load(model_id: str, device: str, dtype=None):
+    dtype = dtype or pick_dtype(device)
     tok = AutoTokenizer.from_pretrained(model_id)
     model = AutoModelForCausalLM.from_pretrained(model_id, torch_dtype=dtype).to(device).eval()
     return model, tok
@@ -57,7 +60,7 @@ def main() -> None:
     p.add_argument("--prompt", required=True)
     p.add_argument("--alpha", type=float, default=2.0)
     p.add_argument("--max-new-tokens", type=int, default=128)
-    p.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
+    p.add_argument("--device", default=get_device(), help="cuda / mps / cpu")
     args = p.parse_args()
 
     base, tok = load(args.base, args.device)

@@ -1,49 +1,42 @@
-"""Causal check: steer/ablate the top-changed features and watch the behavior move.
+"""Forward-hook primitives for causal steering of the residual stream.
 
-Correlation (a feature changed base->RL) is not causation. Here we intervene: add the
-SAE decoder direction of a top-changed feature to the residual stream (steer ON) or
-project it out (ablate), then measure whether the reasoning behavior appears/disappears
-on held-out prompts. If steering the base model reproduces the RL behavior, that's the
-strong result: RL *elicited* a feature that was already there.
+Correlation (a feature moved from before-RL to after-RL) is not causation. These helpers
+let us intervene: add a direction into the residual at a chosen block and watch the behavior
+move. Used by the steering experiments (scripts 08–09) to inject crosscoder-feature
+directions into the *before-RL* model and test whether reasoning turns on.
 
-Interventions (add a forward hook on the SAE's hook point):
-  * steer(coef):  resid += coef * sae.W_dec[feature]
-  * ablate():     resid -= (resid @ dir_hat) * dir_hat     # remove the component
-
-Metric: task accuracy / reasoning-rate with vs. without the intervention, base vs RL.
-
-TODO(you): reuse the hook plumbing from activation_diff.collect_resid; feed feature
-ids from sae_feature_diff.top_changed.
+The hook site is `model.model.layers[i]` — its output is the residual stream after block i,
+i.e. exactly HuggingFace's `hidden_states[i+1]`, so `layer_idx` here matches the layer the
+crosscoder was trained on (a collection at `hidden_states[L]` is steered at `layer_idx = L-1`).
 """
 from __future__ import annotations
 
 import torch
 
 
-def steer_hook(direction: torch.Tensor, coef: float):
-    """Return a forward hook that adds `coef * direction` to the residual stream."""
-    dir_hat = direction / (direction.norm() + 1e-9)
+def add_direction(model, layer_idx: int, vec: torch.Tensor):
+    """Register a hook that ADDS `vec` (already scaled) to the residual at block `layer_idx`.
+
+    Returns the hook handle; call `.remove()` to undo. `vec` is added at every position.
+    """
+    vec = vec.detach()
 
     def hook(module, inputs, output):
         h = output[0] if isinstance(output, tuple) else output
-        h = h + coef * dir_hat.to(h.dtype).to(h.device)
+        h = h + vec.to(h.dtype).to(h.device)
         return (h,) + output[1:] if isinstance(output, tuple) else h
 
-    return hook
+    return model.model.layers[layer_idx].register_forward_hook(hook)
 
 
-def ablate_hook(direction: torch.Tensor):
-    """Return a forward hook that projects `direction` out of the residual stream."""
-    dir_hat = direction / (direction.norm() + 1e-9)
+def ablate_direction(model, layer_idx: int, direction: torch.Tensor):
+    """Register a hook that PROJECTS `direction` out of the residual at block `layer_idx`."""
+    dir_hat = (direction / (direction.norm() + 1e-9)).detach()
 
     def hook(module, inputs, output):
         h = output[0] if isinstance(output, tuple) else output
-        proj = (h @ dir_hat.to(h.dtype).to(h.device)).unsqueeze(-1) * dir_hat
-        h = h - proj
+        d = dir_hat.to(h.dtype).to(h.device)
+        h = h - (h @ d).unsqueeze(-1) * d
         return (h,) + output[1:] if isinstance(output, tuple) else h
 
-    return hook
-
-
-if __name__ == "__main__":
-    print("Intervention hooks ready. Wire feature directions (sae.W_dec[fid]) + a metric.")
+    return model.model.layers[layer_idx].register_forward_hook(hook)

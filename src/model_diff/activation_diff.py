@@ -34,13 +34,26 @@ def sparsity(delta: torch.Tensor, thresh: float = 1e-3) -> float:
     return float((delta.abs() / scale < thresh).float().mean())
 
 
+@torch.no_grad()
 def collect_resid(model, tok, prompts, layers, device) -> dict[int, torch.Tensor]:
     """Return {layer -> (n_tokens, d_model)} residual-stream activations.
 
-    TODO(you): implement with TransformerLens run_with_cache OR transformers forward
-    hooks. Keep the SAME tokenization/positions for base and RL so deltas align.
+    Uses HF `output_hidden_states=True`: a single forward pass yields the residual
+    stream at every layer boundary. `hidden_states[k]` is the stream AFTER k transformer
+    blocks (`hidden_states[0]` == token embeddings). We keep the indices in `layers`.
+
+    Prompts are run ONE AT A TIME (no padding) so every row is a real token, and the
+    tokenization is identical across checkpoints — a hard requirement for the delta
+    `rl_acts[L] - base_acts[L]` to line up token-for-token. Activations are moved to CPU
+    in fp32 so we can free the model and still diff.
     """
-    raise NotImplementedError("wire up TransformerLens run_with_cache or forward hooks")
+    per_layer: dict[int, list[torch.Tensor]] = {int(L): [] for L in layers}
+    for prompt in prompts:
+        ids = tok(prompt, return_tensors="pt").input_ids.to(device)
+        hs = model(ids, output_hidden_states=True).hidden_states  # tuple, len n_layers+1
+        for L in layers:
+            per_layer[int(L)].append(hs[L][0].float().cpu())      # (seq, d_model)
+    return {L: torch.cat(chunks, dim=0) for L, chunks in per_layer.items()}
 
 
 def diff_report(base_acts, rl_acts) -> dict[int, dict[str, float]]:
@@ -49,6 +62,38 @@ def diff_report(base_acts, rl_acts) -> dict[int, dict[str, float]]:
     for layer in base_acts:
         d = rl_acts[layer] - base_acts[layer]
         out[layer] = {"effective_rank": effective_rank(d), "sparsity": sparsity(d)}
+    return out
+
+
+@torch.no_grad()
+def weight_delta_report(sd_a, sd_b, svd_max_dim: int = 50000) -> dict[str, dict]:
+    """Per-2D-matrix rank/sparsity of the WEIGHT delta W_b - W_a.
+
+    This is the DIRECT test of the low-rank claim: unlike the activation diff it is not
+    token-limited — a matrix's effective rank is bounded only by min(its dims). "Low-rank
+    RL" predicts effective_rank << max_rank on the learned projection matrices.
+
+    Only 2D tensors are considered (rank is meaningless for 1D LayerNorm/bias). Both
+    tensors are cast to fp32 first (checkpoints differ in dtype: base is fp32, the tuned
+    stages are half). Huge matrices (embeddings/lm_head, max dim > `svd_max_dim`) skip the
+    SVD — it is expensive there — but still report sparsity + relative norm.
+    """
+    out: dict[str, dict] = {}
+    for name, wa in sd_a.items():
+        wb = sd_b.get(name)
+        if wb is None or wa.ndim != 2:
+            continue
+        d = wb.float() - wa.float()
+        rec = {
+            "shape": tuple(d.shape),
+            "max_rank": min(d.shape),
+            "sparsity": sparsity(d),
+            "rel_norm": float(d.norm() / (wa.float().norm() + 1e-9)),
+            "effective_rank": None,
+        }
+        if max(d.shape) <= svd_max_dim:
+            rec["effective_rank"] = effective_rank(d)
+        out[name] = rec
     return out
 
 
