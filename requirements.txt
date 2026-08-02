@@ -1,14 +1,7 @@
-# model-diff — interpretability stack (Project 1)
-# Use Python 3.11 or 3.12 for reliable wheels (3.14 support is still thin across the ML stack).
+# rl-reasoning-diff — runtime dependencies
+# Python 3.11 or 3.12 (3.14 wheels are still thin across the ML stack).
 torch>=2.2
 transformers>=4.44
-transformer_lens>=2.0
-sae_lens>=4.0
-nnsight>=0.3
 datasets>=2.20
-numpy
-scipy
-matplotlib
-tqdm
-# optional
-wandb
+huggingface_hub>=0.24
+numpy>=1.26

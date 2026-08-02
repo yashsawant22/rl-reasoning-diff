@@ -6,18 +6,23 @@ venv/
 *.egg-info/
 .ipynb_checkpoints/
 
-# ML artifacts
+# Model weights & cached residual activations (tens of GB — regenerate; see README)
 *.pt
 *.safetensors
 *.ckpt
 checkpoints/
-wandb/
 data/*
 !data/.gitkeep
-results/*
-!results/.gitkeep
+wandb/
+
+# scratch / logs
+scratch_*
+*.log
 
 # OS / editor
 .DS_Store
 .idea/
 .vscode/
+
+# working notes — not part of the public repo
+CLAUDE.md

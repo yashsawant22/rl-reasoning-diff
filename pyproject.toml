@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "rl-reasoning-diff"
+version = "0.1.0"
+description = "Diffing a reasoning model across its RL step with a crosscoder + causal steering."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [{ name = "Yash Sawant" }]
+keywords = ["mechanistic-interpretability", "reinforcement-learning", "crosscoder", "reasoning", "olmo"]
+# Runtime deps live in requirements.txt (installed separately) to keep one source of
+# truth for the heavy ML stack.
+dynamic = ["dependencies"]
+
+[tool.setuptools.dynamic]
+dependencies = { file = ["requirements.txt"] }
+
+# The installable library is `model_diff` — a small, reusable model-diffing toolkit
+# (activation/weight diff, crosscoder, steering hooks) that the analysis scripts build on.
+[tool.setuptools.packages.find]
+where = ["src"]
