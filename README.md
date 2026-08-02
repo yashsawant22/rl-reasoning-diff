@@ -1,55 +1,106 @@
-# model-diff — What RL post-training changes inside a reasoning model
+# rl-reasoning-diff
 
-**Project 1 of 2** in the interpretability × post-training line of work.
-Primary target lab: **Goodfire** (also Thinking Machines Lab for the low-rank claim).
-Companion repo: **`../env-hack-detect`** (Project 2 — build an RL environment, train a policy into reward-hacking, then *reuse this repo's interp* to detect it).
+**Diffing a reasoning model across its RL step with a crosscoder — and steering the change back.**
 
----
+Reinforcement learning is supposed to make language models reason. But does it install new
+reasoning machinery, or just change *when* the model uses machinery it already has?
 
-## Thesis (falsifiable)
+This repo diffs [OLMo-2-1B](https://huggingface.co/allenai/OLMo-2-0425-1B) across its final RL
+step (`DPO → RLVR1`), reads out the model's internal features with a **crosscoder**, and finds:
 
-> **GRPO primarily up-weights a small set of pre-existing "when-to-reason" features and is approximately low-rank in feature space — it edits *when* the model reasons, not *how* — rather than building new reasoning circuits.**
+> RL's change is a **faint, diffuse nudge** — no single feature moves more than ~6%, and it is
+> spread across thousands of features — but the features it nudges are **overwhelmingly reasoning
+> features**. Add that set back into the *pre-RL* model and it starts doing math.
+>
+> **RL edits _when_ the model reasons, not _how_.**
 
-- **Positive result** confirms & unifies three threads: TML "rank-1 RL suffices", "base models know *how*, RL learns *when*" (arXiv 2510.07364), and Goodfire's model-diffing agenda — and gives a mechanistic explanation for the EMNLP paper (*adaptive LoRA rank fails under GRPO*).
-- **Negative result** (GRPO builds genuinely new circuits) refutes the 1-bit intuition.
-- **Publishable either way.** Target: an interpretability workshop.
+![Steering the pre-RL model induces reasoning](results/dose_response.svg)
 
----
+## The result
 
-## Plan
+| what we measured | value |
+| --- | --- |
+| Largest change RL made to any single feature | **+6.5%** (a whisper; most moved <2%) |
+| Spread of the per-feature edit across 8,192 features | **0.001** (no discrete "RL feature") |
+| Reasoning-selectivity of the features RL turned up, vs. 0.29 baseline | **0.82** (2.8×) |
+| Reasoning induced in the **pre-RL** model by steering those features | **0.08 → 0.92** |
 
-### 0. Warm-up — < 1 week (fast credential, do first)
-- Reproduce Goodfire's **Model Diff Amplification** on OLMo-2-1B:
-  `amplified = logits_tuned + α·(logits_tuned − logits_base)` → surfaces behaviors the tuning introduced.
-  → `src/model_diff/amplification.py`
-- Land one small **SAELens** OSS PR (github.com/decoderesearch/SAELens).
+The single-feature and aggregate steering results are the point. **One** top feature does almost
+nothing (a diffuse edit isn't stored in any one place); the **aggregate** of the reasoning features
+RL up-weighted drives reasoning cleanly, while a random direction and the RL-*down*-weighted features
+stay flat. Same before-RL model, same prompt, reasoning features off vs. on:
 
-### 1. Core — 2–3 weeks, **ZERO training**
-Use Ai2 **OLMo-2-1B** open checkpoints (base → SFT → DPO → RLVR) + pretrained SAEs (**Gemma Scope / Qwen-Scope**, loaded via SAELens):
-1. **Activation / weight diff** — effective rank & sparsity of the base→RL delta per layer → *directly tests the low-rank prediction.* → `src/model_diff/activation_diff.py`
-2. **SAE feature diff** — which features change frequency/magnitude between base and RL; assemble the "when-to-reason" feature taxonomy. → `src/model_diff/sae_feature_diff.py`
-3. **Causal check** — steer/ablate the top-changed features and show you can add/remove the reasoning behavior. → `src/model_diff/causal_steer.py`
-
----
-
-## Stack
-`transformer_lens` · `sae_lens` · `nnsight` · `transformers` · `torch`. **1 GPU, no training run.**
-
-## Setup
-```bash
-# Use Python 3.11 or 3.12 — 3.14 may not have wheels for the ML stack yet.
-python3.12 -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
-python scripts/00_download_checkpoints.py   # pulls OLMo-2-1B stage checkpoints (verify exact HF ids first)
+```text
+prompt   After the rain stopped, the children went outside
+  off    to play. They played for hours, laughing and having a great time...
+  on     to play. They each bought 2 more candies than the total number of
+         candies they had before. How many total candies...
 ```
 
-## Deliverable
-Public repo + a well-written blog post whose headline is a **finding**, not a demo.
+Full write-up with feature examples and every number: **[`results/crosscoder_causal_findings.md`](results/crosscoder_causal_findings.md)**.
+Visual explainers (open in a browser): [`results/chapter2_explainer.html`](results/chapter2_explainer.html) ·
+[`results/chapter2_dashboard.html`](results/chapter2_dashboard.html).
+
+## How it works
+
+1. **Collect** token-aligned residual-stream activations of the before-RL (`DPO`) and after-RL
+   (`RLVR1`) checkpoints at layer 12, over a reasoning (GSM8K) + plain (WikiText) corpus. fp32 —
+   RL's *weight* change sits at the bf16 quantization floor, so we work at the activation level.
+2. **Crosscoder** — a sparse autoencoder trained on *both* checkpoints jointly, with one shared
+   feature dictionary but a separate decoder per model. The ratio of a feature's two decoder norms
+   says how much each model relies on it → which features RL turned up or down.
+3. **Verify** the crosscoder reconstructs (FVE 0.87, exact TopK L0=64) on independently-collected
+   activations, then read reasoning-selectivity per feature.
+4. **Steer** — add feature decoder directions into the pre-RL model's residual stream mid-generation
+   and measure whether reasoning turns on. Correlation → causation.
+
+The crosscoder itself is trained in the companion repo
+[**rl-crosscoder**](https://huggingface.co/Savianto/olmo2-1b-rl-crosscoder); here it is
+**downloaded from the Hub automatically** the first time you load it.
+
+## Reproduce
+
+```bash
+python -m venv .venv && source .venv/bin/activate      # Python 3.11 or 3.12
+pip install -r requirements.txt && pip install -e .
+
+python scripts/00_download_checkpoints.py              # OLMo-2-1B base/dpo/rlvr1
+python scripts/05_collect_crosscoder_acts.py           # paired DPO/RLVR1 activations (L12)
+python scripts/06_crosscoder_verify.py                 # crosscoder loads from HF + gate check
+python scripts/07_crosscoder_when_to_reason.py         # correlational: RL moves reasoning features
+python scripts/08_steer_single_feature.py              # one feature  → negative (diffuse)
+python scripts/09_steer_aggregate.py                   # the aggregate → causal
+```
+
+Scripts `01`–`04` are the earlier activation/weight diff (Chapter 1) that motivated the crosscoder:
+RL is a ~500× smaller weight edit than SFT+DPO, and its representational change concentrates on
+reasoning (2.3×, scale-controlled). See [`results/activation_diff_findings.md`](results/activation_diff_findings.md).
+
+Runs on a single machine, no training — CUDA or Apple-Silicon MPS. Set `CROSSCODER_CKPT` to use a
+local checkpoint instead of the Hub download.
+
+## Layout
+
+```
+src/model_diff/     reusable diffing toolkit — crosscoder, steering hooks, activation diff, corpora
+scripts/00–09       the pipeline, in order (Chapter 1 diff → crosscoder → causal steering)
+results/            findings write-ups, figures, and the HTML explainers
+```
+
+## Caveats
+
+Modest single-machine run: 33k tokens, one layer, WikiText-2, greedy decoding with a keyword
+reasoning-detector. "Reasoning" is GSM8K-style math, so some selectivity is topical. Steering is one
+constant vector at one layer. Numbers should sharpen with scale, not reverse. The diffuseness means
+there is no clean discrete "reasoning feature" — the effect is real but distributed.
 
 ## References
-- **Method:** SAELens (github.com/decoderesearch/SAELens) · TransformerLens · nnsight · ckkissane/crosscoder-model-diff-replication · Gemma Scope (arXiv 2408.05147) · Qwen-Scope
-- **Papers:** 2510.07364 (when-not-how) · 2510.13900 (narrow finetuning leaves readable traces) · 2503.18878 (reasoning features via SAEs) · 2504.02922 (crosscoder chat-tuning)
-- **Goodfire:** *Under the Hood of a Reasoning Model*, *Model Diff Amplification*, *Reasoning Theater*
-- **Continuity:** this is the mechanistic explanation of the EMNLP paper — `../adaptive-lora-rank-grpo`
 
-_Full roadmap: `~/Documents/career/project_roadmap_post_training_interp.md`_
+- Base models know *how*, RL learns *when* — [arXiv:2510.07364](https://arxiv.org/abs/2510.07364)
+- Sparse crosscoders for model diffing — [arXiv:2504.02922](https://arxiv.org/abs/2504.02922)
+- TopK sparse autoencoders — Gao et al., [arXiv:2406.04093](https://arxiv.org/abs/2406.04093)
+- Checkpoints: Ai2 OLMo-2-1B ([base](https://huggingface.co/allenai/OLMo-2-0425-1B) ·
+  [DPO](https://huggingface.co/allenai/OLMo-2-0425-1B-DPO) ·
+  [RLVR1](https://huggingface.co/allenai/OLMo-2-0425-1B-RLVR1))
+
+MIT licensed. Companion training repo: **rl-crosscoder**.
