@@ -1,0 +1,16 @@
+{
+  "n_tokens": 33099,
+  "fve_per_model": [
+    0.8665,
+    0.8669
+  ],
+  "l0_mean": 64.0,
+  "dead_fraction": 0.0553,
+  "rel_norm_mean": 0.4997,
+  "rel_norm_std": 0.00097,
+  "recon_mse": 45.0478,
+  "layer": 12,
+  "k": 64,
+  "ckpt": "Savianto/olmo2-1b-rl-crosscoder",
+  "gate_pass": true
+}

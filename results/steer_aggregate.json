@@ -1,0 +1,203 @@
+{
+  "cos_agg_vs_reasonplain": 0.37895986437797546,
+  "dose": {
+    "rl_reasoning_aggregate": [
+      {
+        "coef": 0.0,
+        "reason_rate": 0.08333333333333333,
+        "coherent_rate": 1.0,
+        "reason_rate_coherent": 0.08333333333333333
+      },
+      {
+        "coef": 5.0,
+        "reason_rate": 0.16666666666666666,
+        "coherent_rate": 1.0,
+        "reason_rate_coherent": 0.16666666666666666
+      },
+      {
+        "coef": 10.0,
+        "reason_rate": 0.3333333333333333,
+        "coherent_rate": 1.0,
+        "reason_rate_coherent": 0.3333333333333333
+      },
+      {
+        "coef": 15.0,
+        "reason_rate": 0.5,
+        "coherent_rate": 1.0,
+        "reason_rate_coherent": 0.5
+      },
+      {
+        "coef": 20.0,
+        "reason_rate": 0.8333333333333334,
+        "coherent_rate": 1.0,
+        "reason_rate_coherent": 0.8333333333333334
+      },
+      {
+        "coef": 25.0,
+        "reason_rate": 0.9166666666666666,
+        "coherent_rate": 0.8333333333333334,
+        "reason_rate_coherent": 0.9
+      },
+      {
+        "coef": 30.0,
+        "reason_rate": 0.9166666666666666,
+        "coherent_rate": 0.9166666666666666,
+        "reason_rate_coherent": 1.0
+      }
+    ],
+    "reason_minus_plain_POSREF": [
+      {
+        "coef": 0.0,
+        "reason_rate": 0.08333333333333333,
+        "coherent_rate": 1.0,
+        "reason_rate_coherent": 0.08333333333333333
+      },
+      {
+        "coef": 5.0,
+        "reason_rate": 0.08333333333333333,
+        "coherent_rate": 1.0,
+        "reason_rate_coherent": 0.08333333333333333
+      },
+      {
+        "coef": 10.0,
+        "reason_rate": 0.16666666666666666,
+        "coherent_rate": 1.0,
+        "reason_rate_coherent": 0.16666666666666666
+      },
+      {
+        "coef": 15.0,
+        "reason_rate": 0.5833333333333334,
+        "coherent_rate": 1.0,
+        "reason_rate_coherent": 0.5833333333333334
+      },
+      {
+        "coef": 20.0,
+        "reason_rate": 0.5,
+        "coherent_rate": 0.8333333333333334,
+        "reason_rate_coherent": 0.6
+      },
+      {
+        "coef": 25.0,
+        "reason_rate": 0.4166666666666667,
+        "coherent_rate": 0.8333333333333334,
+        "reason_rate_coherent": 0.4
+      },
+      {
+        "coef": 30.0,
+        "reason_rate": 0.0,
+        "coherent_rate": 0.5,
+        "reason_rate_coherent": 0.0
+      }
+    ],
+    "dpo_reasoning_aggregate": [
+      {
+        "coef": 0.0,
+        "reason_rate": 0.08333333333333333,
+        "coherent_rate": 1.0,
+        "reason_rate_coherent": 0.08333333333333333
+      },
+      {
+        "coef": 5.0,
+        "reason_rate": 0.08333333333333333,
+        "coherent_rate": 1.0,
+        "reason_rate_coherent": 0.08333333333333333
+      },
+      {
+        "coef": 10.0,
+        "reason_rate": 0.08333333333333333,
+        "coherent_rate": 1.0,
+        "reason_rate_coherent": 0.08333333333333333
+      },
+      {
+        "coef": 15.0,
+        "reason_rate": 0.0,
+        "coherent_rate": 0.8333333333333334,
+        "reason_rate_coherent": 0.0
+      },
+      {
+        "coef": 20.0,
+        "reason_rate": 0.0,
+        "coherent_rate": 0.25,
+        "reason_rate_coherent": 0.0
+      },
+      {
+        "coef": 25.0,
+        "reason_rate": 0.0,
+        "coherent_rate": 0.0,
+        "reason_rate_coherent": 0.0
+      },
+      {
+        "coef": 30.0,
+        "reason_rate": 0.0,
+        "coherent_rate": 0.25,
+        "reason_rate_coherent": 0.0
+      }
+    ],
+    "random_NEGREF": [
+      {
+        "coef": 0.0,
+        "reason_rate": 0.08333333333333333,
+        "coherent_rate": 1.0,
+        "reason_rate_coherent": 0.08333333333333333
+      },
+      {
+        "coef": 5.0,
+        "reason_rate": 0.0,
+        "coherent_rate": 1.0,
+        "reason_rate_coherent": 0.0
+      },
+      {
+        "coef": 10.0,
+        "reason_rate": 0.0,
+        "coherent_rate": 1.0,
+        "reason_rate_coherent": 0.0
+      },
+      {
+        "coef": 15.0,
+        "reason_rate": 0.0,
+        "coherent_rate": 1.0,
+        "reason_rate_coherent": 0.0
+      },
+      {
+        "coef": 20.0,
+        "reason_rate": 0.0,
+        "coherent_rate": 1.0,
+        "reason_rate_coherent": 0.0
+      },
+      {
+        "coef": 25.0,
+        "reason_rate": 0.0,
+        "coherent_rate": 1.0,
+        "reason_rate_coherent": 0.0
+      },
+      {
+        "coef": 30.0,
+        "reason_rate": 0.0,
+        "coherent_rate": 0.9166666666666666,
+        "reason_rate_coherent": 0.0
+      }
+    ]
+  },
+  "gen_demo": [
+    {
+      "prompt": "The old library stood at the corner of the street",
+      "coef0": " and the river, a grand edifice of stone and mortar, its ivy-clad walls whispering tales of a",
+      "coef15": " and the 5th. The old library was a old, old, old, old, 5 times the original"
+    },
+    {
+      "prompt": "She poured a cup of coffee and looked out the window",
+      "coef0": ". She sighed and said, \"I just don't know what to do anymore. I've tried everything, but nothing",
+      "coef15": ". She had a feeling that today was going to be a good day. She had a feeling that she would be able"
+    },
+    {
+      "prompt": "The documentary explored the early history of jazz music",
+      "coef0": ", from its roots in African American communities in New Orleans to its evolution into a global cultural phenomenon. The film featured interviews",
+      "coef15": ", starting with the 2nd and 3rd. The first part of the episode, \" The Birth of the"
+    },
+    {
+      "prompt": "After the rain stopped, the children went outside",
+      "coef0": " to play. They played for hours, laughing and having a great time. After they were tired, they sat down on",
+      "coef15": " to play. They each bought 2 more candies than the total number of candies they had before. How many total candies"
+    }
+  ]
+}

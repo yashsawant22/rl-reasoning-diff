@@ -1,0 +1,37 @@
+{
+  "baseline_reason_fraction": 0.2925768150095169,
+  "n_live_features": 7652,
+  "rel_vs_reasonfrac_corr": 0.22907862918643704,
+  "abs_modification_vs_reasonfrac_corr": 0.2510030184512567,
+  "rel_norm_std": 0.0009694653563201427,
+  "most_RL_modified_decile": {
+    "n": 765,
+    "rel": 0.49953892827033997,
+    "reason_frac": 0.4946048855781555,
+    "fires": 273.16993464052285
+  },
+  "least_modified_decile": {
+    "n": 765,
+    "rel": 0.4999956786632538,
+    "reason_frac": 0.24578073620796204,
+    "fires": 251.04183006535948
+  },
+  "RL_leaning": {
+    "n": 40,
+    "rel": 0.5057977437973022,
+    "reason_frac": 0.8161748051643372,
+    "fires": 288.75
+  },
+  "shared_mid": {
+    "n": 40,
+    "rel": 0.49961328506469727,
+    "reason_frac": 0.12464261054992676,
+    "fires": 220.425
+  },
+  "DPO_leaning": {
+    "n": 40,
+    "rel": 0.4960317015647888,
+    "reason_frac": 0.6844669580459595,
+    "fires": 250.95
+  }
+}

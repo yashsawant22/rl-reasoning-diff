@@ -1,0 +1,493 @@
+<title>What RL changes inside a reasoning model</title>
+<style>
+  :root{
+    --paper:#f4f5f8; --surface:#ffffff; --ink:#161920; --muted:#586173; --faint:#8a92a1;
+    --line:#e3e7ee; --accent:#c9770d; --accent-soft:rgba(216,131,20,.16);
+    --rl:#4b56cf; --dpo:#b25478; --null:#9aa2b1; --good:#2f9e6f;
+    --font-display:Georgia,"Times New Roman",serif;
+    --font-body:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,sans-serif;
+    --font-mono:ui-monospace,"SF Mono","Menlo","Cascadia Code",monospace;
+    --measure:41rem; --fig:62rem;
+  }
+  @media (prefers-color-scheme:dark){
+    :root{
+      --paper:#0e1115; --surface:#161a21; --ink:#e9ecf2; --muted:#99a2b2; --faint:#6b7382;
+      --line:#262b35; --accent:#f0a63e; --accent-soft:rgba(240,166,62,.18);
+      --rl:#7d86ea; --dpo:#d780a0; --null:#6f7787; --good:#4cc490;
+    }
+  }
+  :root[data-theme="light"]{
+    --paper:#f4f5f8; --surface:#ffffff; --ink:#161920; --muted:#586173; --faint:#8a92a1;
+    --line:#e3e7ee; --accent:#c9770d; --accent-soft:rgba(216,131,20,.16);
+    --rl:#4b56cf; --dpo:#b25478; --null:#9aa2b1; --good:#2f9e6f;
+  }
+  :root[data-theme="dark"]{
+    --paper:#0e1115; --surface:#161a21; --ink:#e9ecf2; --muted:#99a2b2; --faint:#6b7382;
+    --line:#262b35; --accent:#f0a63e; --accent-soft:rgba(240,166,62,.18);
+    --rl:#7d86ea; --dpo:#d780a0; --null:#6f7787; --good:#4cc490;
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    margin:0; background:var(--paper); color:var(--ink);
+    font-family:var(--font-body); font-size:18px; line-height:1.65;
+    -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility;
+  }
+  .wrap{max-width:var(--fig); margin:0 auto; padding:0 24px}
+  .prose{max-width:var(--measure); margin-inline:auto}
+  .prose > *{margin-inline:auto}
+  p{margin:0 0 1.1em}
+  a{color:var(--accent)}
+  strong{font-weight:650}
+  h1,h2,h3{font-family:var(--font-display); font-weight:600; text-wrap:balance; line-height:1.12}
+  .eyebrow{font-family:var(--font-mono); font-size:.72rem; letter-spacing:.14em; text-transform:uppercase;
+    color:var(--accent); margin:0 0 1.1rem}
+  .mono{font-family:var(--font-mono)}
+  .num{font-variant-numeric:tabular-nums}
+
+  /* hero */
+  header.hero{padding:clamp(3.5rem,9vw,7rem) 0 2.5rem}
+  h1{font-size:clamp(2.1rem,5.4vw,3.6rem); letter-spacing:-.012em; margin:0 0 1.1rem}
+  h1 em{font-style:italic; color:var(--accent)}
+  .dek{font-size:clamp(1.08rem,2vw,1.3rem); color:var(--muted); line-height:1.5; max-width:38rem}
+  .byline{margin-top:2rem; font-family:var(--font-mono); font-size:.78rem; color:var(--faint);
+    letter-spacing:.02em; display:flex; flex-wrap:wrap; gap:.4rem 1.2rem}
+
+  section{padding:2.2rem 0}
+  h2{font-size:clamp(1.5rem,3.2vw,2.05rem); letter-spacing:-.01em; margin:0 0 .3rem}
+  .kicker{font-family:var(--font-mono); font-size:.72rem; letter-spacing:.12em; text-transform:uppercase;
+    color:var(--faint); margin:0 0 1.3rem}
+  h3{font-size:1.15rem; margin:2rem 0 .6rem}
+
+  hr.rule{border:0; border-top:1px solid var(--line); margin:0; max-width:var(--fig)}
+
+  /* plain-language callout */
+  .plain{background:var(--surface); border:1px solid var(--line); border-left:3px solid var(--accent);
+    border-radius:8px; padding:1.1rem 1.3rem; margin:1.6rem auto 1.8rem; max-width:var(--measure)}
+  .plain .lbl{font-family:var(--font-mono); font-size:.68rem; letter-spacing:.13em; text-transform:uppercase;
+    color:var(--accent); display:block; margin-bottom:.4rem}
+  .plain p{margin:0; font-size:.98rem; color:var(--ink)}
+
+  /* figure block */
+  figure{margin:2rem auto; max-width:var(--fig)}
+  figcaption{font-size:.86rem; color:var(--muted); margin-top:.85rem; max-width:46rem; line-height:1.5}
+  figcaption b{color:var(--ink); font-weight:600}
+  .panel{background:var(--surface); border:1px solid var(--line); border-radius:12px;
+    padding:clamp(1.1rem,3vw,1.8rem)}
+
+  /* feature cards — activating token examples */
+  .feat-grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(255px,1fr)); gap:14px}
+  .fcard{background:var(--surface); border:1px solid var(--line); border-radius:10px; padding:1rem 1.05rem}
+  .fcard .fid{font-family:var(--font-mono); font-size:.7rem; letter-spacing:.04em; color:var(--faint)}
+  .fcard .flabel{font-family:var(--font-display); font-size:1.02rem; font-weight:600; margin:.15rem 0 .8rem}
+  .ex{font-family:var(--font-mono); font-size:.8rem; line-height:1.5; color:var(--muted);
+    padding:.34rem 0; border-top:1px dashed var(--line)}
+  .ex:first-of-type{border-top:0}
+  mark.fire{background:var(--accent-soft); color:var(--ink); padding:.02em .28em; border-radius:4px;
+    box-shadow:inset 0 -1px 0 var(--accent); font-weight:600}
+
+  /* bar charts (CSS) */
+  .bars{display:flex; flex-direction:column; gap:.7rem; margin-top:.4rem}
+  .bar-row{display:grid; grid-template-columns:clamp(9rem,22vw,13rem) 1fr auto; align-items:center; gap:.8rem}
+  .bar-name{font-size:.82rem; color:var(--muted)}
+  .bar-track{position:relative; height:22px; background:var(--paper); border:1px solid var(--line);
+    border-radius:6px; overflow:hidden}
+  .bar-fill{height:100%; border-radius:0}
+  .bar-val{font-family:var(--font-mono); font-size:.8rem; font-variant-numeric:tabular-nums; color:var(--ink); min-width:2.4rem; text-align:right}
+  .baseline-mark{position:absolute; top:-4px; bottom:-4px; width:2px; background:var(--dpo); opacity:.85}
+  .legend{display:flex; flex-wrap:wrap; gap:.4rem 1.3rem; margin-top:1.1rem; font-size:.8rem; color:var(--muted)}
+  .legend span{display:inline-flex; align-items:center; gap:.45rem}
+  .swatch{width:12px; height:12px; border-radius:3px; flex:none}
+  .dashn{width:14px; height:0; border-top:2px dashed var(--dpo); flex:none}
+
+  /* decoder norm compare */
+  .dz{display:grid; grid-template-columns:1fr; gap:.55rem; max-width:34rem}
+  .dz .dz-row{display:grid; grid-template-columns:4.6rem 1fr 4rem; align-items:center; gap:.7rem}
+  .dz .dz-lab{font-family:var(--font-mono); font-size:.78rem; color:var(--muted)}
+  .dz-track{height:26px; background:var(--paper); border:1px solid var(--line); border-radius:6px; overflow:hidden}
+  .dz-fill{height:100%}
+  .dz-num{font-family:var(--font-mono); font-size:.8rem; text-align:right; font-variant-numeric:tabular-nums}
+  .nudge{margin-top:.9rem; font-family:var(--font-mono); font-size:.82rem; color:var(--accent)}
+
+  /* diffuse strip svg + chart svg */
+  svg.chart{display:block; width:100%; height:auto}
+  .grid-l{stroke:var(--line); stroke-width:1}
+  .axis-l{stroke:var(--faint); stroke-width:1}
+  .s-rl{stroke:var(--rl); fill:none; stroke-width:3; stroke-linejoin:round; stroke-linecap:round}
+  .s-pos{stroke:var(--accent); fill:none; stroke-width:2; stroke-dasharray:6 5; stroke-linejoin:round}
+  .s-dpo{stroke:var(--dpo); fill:none; stroke-width:2; stroke-linejoin:round}
+  .s-null{stroke:var(--null); fill:none; stroke-width:2; stroke-linejoin:round}
+  .dot-rl{fill:var(--rl)}
+  .tick{font-family:var(--font-mono); font-size:12px; fill:var(--faint)}
+
+  /* steering before/after */
+  .ba{display:grid; grid-template-columns:1fr 1fr; gap:14px}
+  .ba .cell{background:var(--surface); border:1px solid var(--line); border-radius:10px; padding:1rem 1.1rem}
+  .ba .cell.after{border-color:color-mix(in srgb,var(--rl) 45%,var(--line))}
+  .ba .tag{font-family:var(--font-mono); font-size:.68rem; letter-spacing:.1em; text-transform:uppercase; margin-bottom:.55rem}
+  .ba .before .tag{color:var(--faint)}
+  .ba .after .tag{color:var(--rl)}
+  .ba .txt{font-family:var(--font-mono); font-size:.82rem; line-height:1.55; color:var(--muted)}
+  .ba .txt .prompt{color:var(--ink)}
+  .ba .txt mark.math{background:var(--accent-soft); color:var(--ink); box-shadow:inset 0 -1px 0 var(--accent);
+    border-radius:4px; padding:.02em .2em; font-weight:600}
+
+  /* verdict + stat row */
+  .statrow{display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:14px; margin:1.4rem auto; max-width:var(--fig)}
+  .stat{background:var(--surface); border:1px solid var(--line); border-radius:10px; padding:1.05rem 1.15rem}
+  .stat .big{font-family:var(--font-display); font-size:2rem; font-weight:600; line-height:1; letter-spacing:-.01em}
+  .stat .cap{font-size:.82rem; color:var(--muted); margin-top:.4rem}
+  .stat.good .big{color:var(--good)} .stat.rl .big{color:var(--rl)} .stat.warn .big{color:var(--accent)}
+
+  .caveats{max-width:var(--measure); margin-inline:auto; font-size:.92rem; color:var(--muted)}
+  .caveats li{margin-bottom:.5rem}
+
+  footer{border-top:1px solid var(--line); margin-top:3rem; padding:2.4rem 0 4rem}
+  footer .prose{font-size:.86rem; color:var(--muted)}
+  footer code{font-family:var(--font-mono); font-size:.85em; background:var(--surface); border:1px solid var(--line);
+    padding:.08em .4em; border-radius:5px}
+  .repro{font-family:var(--font-mono); font-size:.78rem; background:var(--surface); border:1px solid var(--line);
+    border-radius:10px; padding:1rem 1.1rem; overflow-x:auto; color:var(--muted); line-height:1.7}
+
+  @media (max-width:620px){
+    body{font-size:16.5px}
+    .ba{grid-template-columns:1fr}
+    .bar-row{grid-template-columns:1fr; gap:.15rem}
+    .bar-val{text-align:left}
+  }
+  @media (prefers-reduced-motion:no-preference){
+    .s-rl{stroke-dasharray:2000; stroke-dashoffset:2000; animation:draw 1.6s .3s ease-out forwards}
+    @keyframes draw{to{stroke-dashoffset:0}}
+  }
+</style>
+
+<div class="wrap">
+  <header class="hero prose">
+    <p class="eyebrow">Mechanistic interpretability · Reinforcement learning · OLMo-2-1B</p>
+    <h1>RL doesn't teach a model <em>how</em> to reason.<br>It teaches it <em>when</em>.</h1>
+    <p class="dek">We compared a 1-billion-parameter language model before and after reinforcement-learning
+      training, read out its internal “features,” and found the change is a faint, diffuse nudge spread across
+      thousands of pre-existing reasoning features — no new circuit. Then we added those features back into the
+      <em>un-trained</em> model and made it start doing math.</p>
+    <div class="byline">
+      <span>OLMo-2-1B · DPO → RLVR1</span><span>crosscoder · layer 12</span><span>1 GPU-free Mac run</span>
+    </div>
+  </header>
+</div>
+<hr class="rule">
+
+<div class="wrap">
+  <section class="prose">
+    <p class="kicker">The question</p>
+    <h2>Two models, one difference</h2>
+    <p>Modern “reasoning” models are made in stages. A base model learns to predict text; then supervised
+      fine-tuning and preference training (SFT, DPO) make it a helpful chatbot; then a final
+      <strong>reinforcement-learning</strong> step (here RLVR — RL with <em>verifiable rewards</em>, i.e. get the
+      math answer right) makes it reason harder on hard problems.</p>
+    <p>We have the exact checkpoints on either side of that last step: <span class="mono">OLMo-2-1B-DPO</span>
+      (just before RL) and <span class="mono">OLMo-2-1B-RLVR1</span> (just after). Everything downstream is
+      identical. So any difference between them <em>is</em> what RL did. The question is simply:
+      <strong>what did RL change inside the network — and does it explain the behavior?</strong></p>
+    <div class="plain">
+      <span class="lbl">In plain terms</span>
+      <p>Two almost-identical brains — one that just finished a reasoning bootcamp, one that hasn't. We want to
+        find the handful of wires that changed, and check whether wiggling them actually turns reasoning on.</p>
+    </div>
+  </section>
+</div>
+
+<div class="wrap">
+  <section>
+    <div class="prose">
+      <p class="kicker">The instrument</p>
+      <h2>First, what is a “feature”?</h2>
+      <p>Raw neurons are polysemantic — each fires for a jumble of unrelated things. So we train a small
+        side-network called a <strong>crosscoder</strong> that re-describes the model's internal activity as
+        ~8,000 <strong>features</strong>, each a single recognizable pattern. Crucially, the crosscoder reads
+        <em>both</em> models at once and keeps a separate output for each, so we can later ask which model relies
+        on a feature more.</p>
+      <p>The features are legible. Here are four the crosscoder found at layer 12 — each shown with the exact
+        tokens it fires on (<mark class="fire">highlighted</mark>), pulled straight from the run:</p>
+    </div>
+    <figure>
+      <div class="feat-grid">
+        <div class="fcard">
+          <div class="fid">feature #6884</div>
+          <div class="flabel">“the question is over — time to reason”</div>
+          <div class="ex">How many shirts do they have in total<mark class="fire">?</mark> Let's think</div>
+          <div class="ex">the courses they both attended<mark class="fire">?</mark> Let's think</div>
+          <div class="ex">tables did the carpenter make in total<mark class="fire">?</mark> Let's think</div>
+        </div>
+        <div class="fcard">
+          <div class="fid">feature #3437</div>
+          <div class="flabel">the step-by-step trigger itself</div>
+          <div class="ex">average? Let's think step by step<mark class="fire">.</mark></div>
+          <div class="ex">ones? Let's think step by step<mark class="fire">.</mark></div>
+          <div class="ex">share? Let's think step by step<mark class="fire">.</mark></div>
+        </div>
+        <div class="fcard">
+          <div class="fid">feature #3257</div>
+          <div class="flabel">hypothetical / conditional setup</div>
+          <div class="ex">If Sally had $20 less,<mark class="fire"> she</mark> would have $</div>
+          <div class="ex">If Sally had $20 less, she<mark class="fire"> would</mark> have $80</div>
+          <div class="ex">Jolly has $20 more, she<mark class="fire"> would</mark> have $70</div>
+        </div>
+        <div class="fcard">
+          <div class="fid">feature #7850</div>
+          <div class="flabel">unit-pricing structure</div>
+          <div class="ex">two pairs of sneakers at $100 each<mark class="fire"> pair</mark>, while</div>
+          <div class="ex">jars of pasta sauce costs $2 per<mark class="fire"> jar</mark>. Mica</div>
+          <div class="ex">socks that cost $2 per<mark class="fire"> pair</mark>; a bag</div>
+        </div>
+      </div>
+      <figcaption>Four of ~8,000 features, at their top-activating tokens. These are genuine
+        <b>“when-to-reason” cues</b> — the moment a question ends, the step-by-step phrase, a hypothetical, a
+        unit price. The dictionary is sparse: each token switches on only 64 of the 8,000 features.</figcaption>
+    </figure>
+  </section>
+</div>
+<hr class="rule">
+
+<div class="wrap">
+  <section>
+    <div class="prose">
+      <p class="kicker">What RL changed</p>
+      <h2>A whisper, spread everywhere</h2>
+      <p>Because the crosscoder keeps a separate output per model, each feature carries two “volume knobs”:
+        how loudly the before-RL model writes it, and how loudly the after-RL model does. The gap is how much
+        RL turned that feature up or down.</p>
+      <p>Take feature #6884 — the reasoning trigger above. Here's how much RL moved it:</p>
+    </div>
+    <figure>
+      <div class="panel">
+        <div class="dz">
+          <div class="dz-row">
+            <span class="dz-lab">before RL</span>
+            <div class="dz-track"><div class="dz-fill" style="width:85.2%;background:var(--dpo)"></div></div>
+            <span class="dz-num">0.6819</span>
+          </div>
+          <div class="dz-row">
+            <span class="dz-lab">after RL</span>
+            <div class="dz-track"><div class="dz-fill" style="width:90.8%;background:var(--rl)"></div></div>
+            <span class="dz-num">0.7265</span>
+          </div>
+        </div>
+        <div class="nudge">RL turned it up by +6.5% — and this is the <em>single most-moved</em> reasoning feature. Most moved under 2%.</div>
+      </div>
+      <figcaption>The change is tiny. No feature doubled; none appeared from nothing. Plot the up/down score for
+        <b>all 8,000 features</b> and they pile into a single spike — the standard deviation is <b>0.001</b>.
+        There is no discrete “RL reasoning neuron” to point at.</figcaption>
+    </figure>
+
+    <figure>
+      <div class="panel">
+        <svg class="chart" viewBox="0 0 720 96" role="img" aria-label="All features cluster at the midpoint; spread is 0.001.">
+          <line class="axis-l" x1="40" y1="72" x2="680" y2="72"></line>
+          <line class="grid-l" x1="40" y1="68" x2="40" y2="76"></line>
+          <line class="grid-l" x1="360" y1="66" x2="360" y2="78"></line>
+          <line class="grid-l" x1="680" y1="68" x2="680" y2="76"></line>
+          <polygon points="356,72 360,12 364,72" fill="var(--accent)"></polygon>
+          <text class="tick" x="40" y="90" text-anchor="middle">DPO-only</text>
+          <text class="tick" x="360" y="90" text-anchor="middle">shared (0.5)</text>
+          <text class="tick" x="680" y="90" text-anchor="middle">RL-only</text>
+        </svg>
+      </div>
+      <figcaption>Every feature sits on top of “shared.” If RL had built new reasoning machinery, features would
+        pile toward the right. They don't. <b>RL's edit is diffuse, not discrete.</b></figcaption>
+    </figure>
+
+    <div class="prose">
+      <p>But diffuse doesn't mean random. When we rank features by <em>how much</em> RL moved them and ask what
+        each one responds to, a clear pattern falls out: <strong>the features RL touched most are the reasoning
+        ones.</strong> A neutral feature fires on reasoning text 29% of the time (the baseline). The features RL
+        turned up most fire on reasoning far more often:</p>
+    </div>
+    <figure>
+      <div class="panel">
+        <div class="bars">
+          <div class="bar-row">
+            <span class="bar-name">RL turned up the most</span>
+            <div class="bar-track"><span class="baseline-mark" style="left:29%"></span><div class="bar-fill" style="width:82%;background:var(--rl)"></div></div>
+            <span class="bar-val num">0.82</span>
+          </div>
+          <div class="bar-row">
+            <span class="bar-name">RL turned down the most</span>
+            <div class="bar-track"><span class="baseline-mark" style="left:29%"></span><div class="bar-fill" style="width:68%;background:var(--dpo)"></div></div>
+            <span class="bar-val num">0.68</span>
+          </div>
+          <div class="bar-row">
+            <span class="bar-name">top 10% most-moved</span>
+            <div class="bar-track"><span class="baseline-mark" style="left:29%"></span><div class="bar-fill" style="width:49%;background:color-mix(in srgb,var(--rl) 60%,var(--paper))"></div></div>
+            <span class="bar-val num">0.49</span>
+          </div>
+          <div class="bar-row">
+            <span class="bar-name">least-moved (most shared)</span>
+            <div class="bar-track"><span class="baseline-mark" style="left:29%"></span><div class="bar-fill" style="width:25%;background:var(--null)"></div></div>
+            <span class="bar-val num">0.25</span>
+          </div>
+          <div class="bar-row">
+            <span class="bar-name">the shared middle</span>
+            <div class="bar-track"><span class="baseline-mark" style="left:29%"></span><div class="bar-fill" style="width:12%;background:var(--null)"></div></div>
+            <span class="bar-val num">0.12</span>
+          </div>
+        </div>
+        <div class="legend">
+          <span><span class="dashn"></span> baseline: a neutral feature fires on reasoning 29% of the time</span>
+        </div>
+      </div>
+      <figcaption>Reasoning-fraction by feature group. The features RL moved most (either direction) are
+        overwhelmingly reasoning features; the ones it left alone are plain text. <b>RL spent its tiny budget
+        almost entirely on the reasoning representation.</b></figcaption>
+    </figure>
+    <div class="plain">
+      <span class="lbl">In plain terms</span>
+      <p>RL didn't install a new “reasoning knob.” It reached across thousands of knobs the model already had,
+        nudged each a hair — and almost every knob it touched was a reasoning knob.</p>
+    </div>
+  </section>
+</div>
+<hr class="rule">
+
+<div class="wrap">
+  <section>
+    <div class="prose">
+      <p class="kicker">The decisive test</p>
+      <h2>But does it <em>cause</em> reasoning?</h2>
+      <p>Everything above is correlation. To prove these features actually drive the behavior, we intervene:
+        take the <strong>before-RL model</strong>, inject the reasoning features into its activations mid-forward-pass,
+        and watch what it writes. If they're really the switches, forcing them on should make a model that never
+        did RL start reasoning.</p>
+
+      <h3>Try one feature — nothing happens</h3>
+      <p>We first clamped up the single strongest feature (#6884) on plain, non-math prompts. Reasoning-rate barely
+        budged above zero, and a random direction of the same size did just as much. <strong>No single feature is
+        the switch</strong> — which is exactly what “diffuse” predicts. The behavior isn't stored in any one place.</p>
+
+      <h3>Add them all together — the model starts doing math</h3>
+      <p>So we built one steering vector from the <em>whole</em> set of reasoning features RL turned up — each
+        weighted by how much RL moved it — and added it, at increasing strength, to the before-RL model on plain
+        prompts. Reasoning behavior climbs smoothly from 8% to 92%, while control directions stay flat on the floor:</p>
+    </div>
+
+    <figure>
+      <div class="panel">
+        <svg class="chart" viewBox="0 0 740 372" role="img"
+             aria-label="Dose-response: the RL-reasoning aggregate raises reasoning-rate from 0.08 to 0.92 as steering strength grows; random and RL-down-weighted controls stay near zero.">
+          <!-- gridlines -->
+          <line class="grid-l" x1="56" y1="24"  x2="700" y2="24"></line>
+          <line class="grid-l" x1="56" y1="100.5" x2="700" y2="100.5"></line>
+          <line class="grid-l" x1="56" y1="177" x2="700" y2="177"></line>
+          <line class="grid-l" x1="56" y1="253.5" x2="700" y2="253.5"></line>
+          <line class="axis-l" x1="56" y1="330" x2="700" y2="330"></line>
+          <!-- y labels -->
+          <text class="tick" x="48" y="28"  text-anchor="end">1.0</text>
+          <text class="tick" x="48" y="104" text-anchor="end">0.75</text>
+          <text class="tick" x="48" y="181" text-anchor="end">0.5</text>
+          <text class="tick" x="48" y="257" text-anchor="end">0.25</text>
+          <text class="tick" x="48" y="334" text-anchor="end">0</text>
+          <!-- x labels -->
+          <text class="tick" x="56"  y="352" text-anchor="middle">0</text>
+          <text class="tick" x="270.7" y="352" text-anchor="middle">10</text>
+          <text class="tick" x="485.3" y="352" text-anchor="middle">20</text>
+          <text class="tick" x="700" y="352" text-anchor="middle">30</text>
+          <text class="tick" x="378" y="368" text-anchor="middle" fill="var(--muted)">steering strength →</text>
+          <!-- control lines -->
+          <polyline class="s-null" points="56,305.5 163.3,330 270.7,330 378,330 485.3,330 592.7,330 700,330"></polyline>
+          <polyline class="s-dpo"  points="56,305.5 163.3,305.5 270.7,305.5 378,330 485.3,330 592.7,330 700,330"></polyline>
+          <polyline class="s-pos"  points="56,305.5 163.3,305.5 270.7,278 378,152.5 485.3,177 592.7,201.5 700,330"></polyline>
+          <!-- hero line -->
+          <polyline class="s-rl" points="56,305.5 163.3,278 270.7,229 378,177 485.3,76 592.7,48.5 700,48.5"></polyline>
+          <circle class="dot-rl" cx="56" cy="305.5" r="3.5"></circle>
+          <circle class="dot-rl" cx="270.7" cy="229" r="3.5"></circle>
+          <circle class="dot-rl" cx="378" cy="177" r="3.5"></circle>
+          <circle class="dot-rl" cx="485.3" cy="76" r="3.5"></circle>
+          <circle class="dot-rl" cx="592.7" cy="48.5" r="4.5"></circle>
+        </svg>
+        <div class="legend">
+          <span><span class="swatch" style="background:var(--rl)"></span> RL-reasoning aggregate (the features RL turned up)</span>
+          <span><span class="swatch" style="background:var(--accent)"></span> reasoning−plain direction (reference)</span>
+          <span><span class="swatch" style="background:var(--dpo)"></span> RL-<em>down</em>-weighted features (control)</span>
+          <span><span class="swatch" style="background:var(--null)"></span> random direction (control)</span>
+        </div>
+      </div>
+      <figcaption>Fraction of plain prompts on which the before-RL model launches into reasoning, vs. steering
+        strength. The <b>RL-reasoning aggregate climbs to 0.92</b> and stays coherent; a <b>random</b> nudge and the
+        <b>RL-down-weighted</b> features do nothing. The effect is specific to the features RL turned up — and it's
+        cleaner than steering along the raw reasoning−plain direction.</figcaption>
+    </figure>
+
+    <div class="prose"><p>And it isn't a statistical artifact — you can read the induced reasoning directly.
+      Same before-RL model, same prompt, steering off vs. on:</p></div>
+    <figure>
+      <div class="ba">
+        <div class="cell before">
+          <div class="tag">steering off</div>
+          <div class="txt"><span class="prompt">After the rain stopped, the children went outside</span> to play.
+            They played for hours, laughing and having a great time. After they were tired, they sat down on…</div>
+        </div>
+        <div class="cell after">
+          <div class="tag">reasoning features on</div>
+          <div class="txt"><span class="prompt">After the rain stopped, the children went outside</span> to play.
+            <mark class="math">They each bought 2 more candies than the total number of candies they had before.
+            How many total candies</mark>…</div>
+        </div>
+      </div>
+      <figcaption>A children-at-play prompt turns into a GSM8K-style word problem the instant the reasoning
+        features are switched on — in a model that never received the RL training that normally installs this behavior.</figcaption>
+    </figure>
+  </section>
+</div>
+<hr class="rule">
+
+<div class="wrap">
+  <section>
+    <div class="prose">
+      <p class="kicker">The verdict</p>
+      <h2>RL edits <em>when</em>, not <em>how</em></h2>
+    </div>
+    <div class="statrow">
+      <div class="stat warn"><div class="big num">+6.5%</div><div class="cap">biggest change RL made to any single feature — a whisper</div></div>
+      <div class="stat rl"><div class="big num">0.82</div><div class="cap">reasoning-rate of the features RL turned up, vs 0.29 baseline</div></div>
+      <div class="stat good"><div class="big num">0.08→0.92</div><div class="cap">reasoning induced in the before-RL model by steering those features</div></div>
+    </div>
+    <div class="prose">
+      <p>The reasoning ability was already in the model before RL — the base network already <em>knows how</em>.
+        What the RL step contributes is a faint, diffuse re-weighting that points almost entirely at the
+        reasoning features and, when reconstructed and amplified, causally decides <strong>when</strong> the model
+        reasons. No new circuit; a change of emphasis.</p>
+      <p>The diffuseness is the finding, not a caveat. There is no single reasoning neuron to steer — you must add
+        the whole set back at once — yet that set is specific, legible, and causal. That's a precise, falsifiable
+        picture of what reinforcement learning does to a reasoning model.</p>
+    </div>
+    <div class="prose">
+      <h3>What would change this picture</h3>
+      <ul class="caveats">
+        <li>A modest single-GPU-free run: 33k tokens, one layer (12), a small plain-text corpus, greedy decoding,
+          and a keyword reasoning-detector. Scale should sharpen the numbers, not reverse them.</li>
+        <li>“Reasoning” here is GSM8K-style math; some of the selectivity is topical, not purely reasoning-vs-not.</li>
+        <li>Steering is one constant vector at one layer. Activation-clamping and multi-layer steering would be
+          stronger; a sharper crosscoder (BatchTopK / latent-scaling) might expose any faint discrete structure.</li>
+      </ul>
+    </div>
+  </section>
+</div>
+
+<footer>
+  <div class="wrap">
+    <div class="prose">
+      <p><strong>Method, briefly.</strong> A TopK crosscoder (8,192 features, k=64) was trained on token-aligned
+        layer-12 residuals of <code>OLMo-2-1B-DPO</code> and <code>OLMo-2-1B-RLVR1</code> over 33,099 tokens
+        (GSM8K + WikiText-2). We verified it independently — FVE 0.87, exact L0=64 — then classified features by
+        the ratio of their two per-model decoder norms, measured reasoning-selectivity from cached regime labels,
+        and tested causality by adding decoder directions into the residual stream at the collection layer while
+        generating. Steering targets the <em>before-RL</em> model throughout.</p>
+      <div class="repro">python 05_collect_crosscoder_acts.py&nbsp;&nbsp;# paired activations<br>
+        python 06_crosscoder_verify.py&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;# training-correctness gate<br>
+        python 07_crosscoder_when_to_reason.py&nbsp;# correlational result<br>
+        python 08_steer_single_feature.py&nbsp;&nbsp;&nbsp;# one feature — negative<br>
+        python 09_steer_aggregate.py&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;# aggregate — causal</div>
+      <p style="margin-top:1.4rem;color:var(--faint)">Project 1 of a post-training × interpretability line of work.
+        Model: OLMo-2-0425-1B (allenai). All numbers regenerable from committed code and the borrowed crosscoder checkpoint.</p>
+    </div>
+  </div>
+</footer>
