@@ -15,8 +15,9 @@ Usage:
         --tuned allenai/OLMo-2-0425-1B-Instruct \
         --alpha 2.0 --prompt "Solve: 24 = ?"
 
-TODO(you): confirm the exact OLMo-2-1B stage checkpoint HF ids (base / SFT / DPO /
-RLVR). Placeholders above are the general Ai2 naming; verify on huggingface.co/allenai.
+Stage checkpoint HF ids (Ai2 OLMo-2-1B): base `allenai/OLMo-2-0425-1B`,
+DPO `allenai/OLMo-2-0425-1B-DPO`, RLVR `allenai/OLMo-2-0425-1B-RLVR1`,
+final `allenai/OLMo-2-0425-1B-Instruct`.
 """
 from __future__ import annotations
 
